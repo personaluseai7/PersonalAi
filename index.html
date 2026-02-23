@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Universal AI Chat Interface</title>
+<style>
+  :root{
+    --bg:#0f1724; --panel:#0b1220; --muted:#9aa4b2; --accent:#7c5cff; --msg-user:#0b84ff;
+    --glass: rgba(255,255,255,0.03); --success:#22c55e; --danger:#ef4444;
+    --radius:12px; --max-width:1100px;
+  }
+  [data-theme="light"]{
+    --bg:#f6f8fb; --panel:#ffffff; --muted:#556070; --accent:#5b21b6; --msg-user:#0366d6;
+    --glass: rgba(0,0,0,0.03);
+  }
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;}
+  body{background:linear-gradient(180deg,var(--bg),#071025);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .app{width:100%;max-width:var(--max-width);height:90vh;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:16px;display:grid;grid-template-columns:320px 1fr;overflow:hidden;box-shadow:0 10px 30px rgba(2,6,23,0.6);}
+  /* Sidebar */
+  .sidebar{background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:12px;border-right:1px solid rgba(255,255,255,0.03);}
+  .brand{display:flex;gap:10px;align-items:center}
+  .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#00d4ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:white}
+  .convos{flex:1;overflow:auto;padding-right:6px}
+  .convo{padding:10px;border-radius:10px;background:transparent;display:flex;gap:8px;align-items:center;cursor:pointer}
+  .convo:hover{background:var(--glass)}
+  .new-btn{display:flex;gap:8px;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,0.02),transparent);cursor:pointer}
+  .controls{display:flex;gap:8px;align-items:center}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;color:var(--muted);cursor:pointer}
+  /* Main */
+  .main{display:flex;flex-direction:column;height:100%}
+  .header{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid rgba(255,255,255,0.02);background:linear-gradient(180deg,transparent,rgba(0,0,0,0.02))}
+  .title{font-weight:600}
+  .messages{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:12px;background:
+    linear-gradient(180deg,rgba(255,255,255,0.01),transparent)}
+  .msg{max-width:75%;padding:12px;border-radius:12px;line-height:1.4;white-space:pre-wrap}
+  .msg.user{margin-left:auto;background:linear-gradient(90deg,var(--msg-user),#2b9cff);color:white;border-bottom-right-radius:4px}
+  .msg.ai{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border:1px solid rgba(255,255,255,0.03);color:var(--muted)}
+  .meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+  .composer{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(255,255,255,0.02);align-items:end;background:var(--panel)}
+  .input{flex:1;display:flex;flex-direction:column;gap:8px}
+  textarea{width:100%;min-height:56px;max-height:220px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit;resize:vertical}
+  .composer-actions{display:flex;gap:8px;align-items:center}
+  .chip{padding:6px 8px;border-radius:8px;background:var(--glass);font-size:13px;color:var(--muted);cursor:pointer}
+  .small{font-size:13px;color:var(--muted)}
+  /* file preview */
+  .attachments{display:flex;gap:8px;flex-wrap:wrap}
+  .attach{width:72px;height:72px;border-radius:8px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .attach img{width:100%;height:100%;object-fit:cover}
+  /* settings modal */
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.6);z-index:40}
+  .modal.open{display:flex}
+  .card{background:var(--panel);padding:18px;border-radius:12px;width:520px;max-width:calc(100% - 40px)}
+  .row{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:8px 0}
+  .kbd{background:rgba(255,255,255,0.03);padding:4px 8px;border-radius:6px;font-family:monospace}
+  /* responsive */
+  @media (max-width:900px){.app{grid-template-columns:1fr;height:100vh;border-radius:0} .sidebar{display:none}}
+  /* accessibility focus */
+  :focus{outline:3px solid rgba(124,92,255,0.25);outline-offset:2px}
+  /* small helpers */
+  .muted{color:var(--muted)}
+  .link{color:var(--accent);cursor:pointer}
+  .hidden{display:none}
+  /* markdown styles */
+  .md h1{font-size:18px;margin:6px 0}
+  .md pre{background:#071022;padding:12px;border-radius:8px;overflow:auto;font-family:monospace;font-size:13px}
+  .md code{background:rgba(255,255,255,0.02);padding:2px 6px;border-radius:6px;font-family:monospace}
+</style>
+</head>
+<body>
+<div class="app" id="app" role="application" aria-label="Universal AI Chat Interface" data-theme="dark">
+  <aside class="sidebar" aria-label="Conversations">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">AI</div>
+      <div>
+        <div style="font-weight:700">Universal AI</div>
+        <div class="small muted">Chat interface prototype</div>
+      </div>
+    </div>
+
+    <div class="new-btn" id="newConvo" role="button" tabindex="0" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="opacity:0.9"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="small">New conversation</div>
+    </div>
+
+    <div class="convos" id="convoList" role="list" aria-label="Saved conversations"></div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn" id="exportBtn">Export</button>
+      <button class="btn" id="importBtn">Import</button>
+      <button class="btn" id="settingsBtn" aria-haspopup="dialog">Settings</button>
+    </div>
+  </aside>
+
+  <main class="main" aria-live="polite">
+    <div class="header">
+      <div>
+        <div class="title" id="convTitle">Welcome</div>
+        <div class="small muted" id="convSubtitle">Start a new conversation or pick a saved one</div>
+      </div>
+      <div class="controls">
+        <div class="small muted">Theme</div>
+        <select id="themeSelect" class="btn" aria-label="Theme selector">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+    </div>
+
+    <section class="messages" id="messages" role="log" aria-live="polite" tabindex="0"></section>
+
+    <div class="composer" role="region" aria-label="Message composer">
+      <div class="input">
+        <div class="attachments" id="attachments" aria-hidden="false"></div>
+        <textarea id="input" placeholder="Ask anything. Use Ctrl/Cmd+Enter to send." aria-label="Message input"></textarea>
+        <div class="small muted">Tip: You can paste images or drag files into the composer</div>
+      </div>
+
+      <div class="composer-actions" aria-hidden="false">
+        <input id="fileInput" type="file" class="hidden" multiple />
+        <button class="chip" id="attachBtn" title="Attach files">Attach</button>
+        <button class="chip" id="voiceBtn" title="Voice input">🎤</button>
+        <button class="chip" id="clearBtn" title="Clear">Clear</button>
+        <button class="chip" id="sendBtn" title="Send message">Send</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Settings modal -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="card" role="document">
+    <h3 id="settingsTitle">Settings</h3>
+    <div class="row">
+      <div class="small">API Endpoint</div>
+      <input id="apiEndpoint" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit" placeholder="https://api.your-ai/stream" />
+    </div>
+    <div class="row">
+      <div class="small">Enable streaming</div>
+      <input type="checkbox" id="streamToggle" checked />
+    </div>
+    <div class="row">
+      <div class="small">Max tokens</div>
+      <input id="maxTokens" type="number" min="64" max="4096" value="512" style="width:120px;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit" />
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn" id="closeModal">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Universal AI Chat Interface
+   - Zero build, single file
+   - Replace sendToAI() with your backend integration
+*/
+
+/* ---------- Utilities ---------- */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const uid = (n=6) => Math.random().toString(36).slice(2,n+2);
+
+/* ---------- State ---------- */
+const state = {
+  convos: JSON.parse(localStorage.getItem('uai.convos')||'[]'),
+  active: null,
+  settings: {
+    apiEndpoint: localStorage.getItem('uai.api') || '',
+    streaming: JSON.parse(localStorage.getItem('uai.streaming')||'true'),
+    maxTokens: parseInt(localStorage.getItem('uai.maxTokens')||'512',10)
+  }
+};
+
+/* ---------- Persistence ---------- */
+function saveState(){
+  localStorage.setItem('uai.convos', JSON.stringify(state.convos));
+  localStorage.setItem('uai.api', state.settings.apiEndpoint);
+  localStorage.setItem('uai.streaming', JSON.stringify(state.settings.streaming));
+  localStorage.setItem('uai.maxTokens', String(state.settings.maxTokens));
+}
+
+/* ---------- Rendering ---------- */
+const convoList = $('#convoList');
+const messagesEl = $('#messages');
+const convTitle = $('#convTitle');
+const convSubtitle = $('#convSubtitle');
+
+function renderConvos(){
+  convoList.innerHTML = '';
+  state.convos.forEach(c=>{
+    const el = document.createElement('div');
+    el.className='convo';
+    el.tabIndex=0;
+    el.role='listitem';
+    el.innerHTML = `<div style="flex:1"><div style="font-weight:600">${c.title||'Conversation'}</div><div class="small muted">${c.messages?.slice(-1)[0]?.text?.slice(0,60)||'No messages yet'}</div></div><div class="small muted">${new Date(c.updated||c.created).toLocaleString()}</div>`;
+    el.onclick = ()=>openConvo(c.id);
+    el.onkeydown = (e)=>{ if(e.key==='Enter') openConvo(c.id) };
+    convoList.appendChild(el);
+  });
+}
+
+function openConvo(id){
+  const c = state.convos.find(x=>x.id===id);
+  if(!c) return;
+  state.active = c;
+  convTitle.textContent = c.title || 'Conversation';
+  convSubtitle.textContent = `Messages: ${c.messages.length}`;
+  renderMessages();
+}
+
+function renderMessages(){
+  messagesEl.innerHTML = '';
+  if(!state.active) return;
+  state.active.messages.forEach(m=>{
+    const el = document.createElement('div');
+    el.className = 'msg ' + (m.role==='user' ? 'user' : 'ai');
+    el.setAttribute('data-id', m.id);
+    el.innerHTML = `<div class="meta">${m.role==='user' ? 'You' : 'AI'} • ${new Date(m.ts).toLocaleTimeString()}</div><div class="md">${renderMarkdown(m.text)}</div>`;
+    messagesEl.appendChild(el);
+  });
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+/* ---------- Markdown renderer (lightweight) ---------- */
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function renderMarkdown(md){
+  if(!md) return '';
+  // code blocks
+  md = md.replace(/```([\s\S]*?)```/g, (m,code)=>`<pre><code>${escapeHtml(code)}</code></pre>`);
+  // inline code
+  md = md.replace(/`([^`]+)`/g, (m,c)=>`<code>${escapeHtml(c)}</code>`);
+  // headings
+  md = md.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+  md = md.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+  md = md.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+  // bold/italic
+  md = md.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  md = md.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  // links
+  md = md.replace(/
+
+\[([^\]
+
+]+)\]
+
+\(([^)]+)\)/g, '<a class="link" href="$2" target="_blank" rel="noopener">$1</a>');
+  // lists
+  md = md.replace(/^\s*-\s+(.*)/gim, '<li>$1</li>');
+  md = md.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+  // paragraphs
+  md = md.split(/\n{2,}/).map(p=>{
+    if(p.trim().startsWith('<') ) return p;
+    return `<p>${p.replace(/\n/g,'<br/>')}</p>`;
+  }).join('');
+  return md;
+}
+
+/* ---------- Conversation management ---------- */
+function newConvo(){
+  const c = { id: uid(8), title: 'New conversation', created: Date.now(), updated: Date.now(), messages: [] };
+  state.convos.unshift(c);
+  saveState();
+  renderConvos();
+  openConvo(c.id);
+}
+
+function addMessage(role, text, meta={}){
+  if(!state.active) newConvo();
+  const m = { id: uid(10), role, text, ts: Date.now(), ...meta };
+  state.active.messages.push(m);
+  state.active.updated = Date.now();
+  state.active.title = state.active.messages.find(m=>m.role==='user')?.text?.slice(0,40) || state.active.title;
+  saveState();
+  renderConvos();
+  renderMessages();
+  return m;
+}
+
+/* ---------- Mock streaming and backend integration ---------- */
+/*
+  sendToAI(payload, onToken, onDone, onError)
+  - payload: {messages, settings}
+  - onToken: function(token) called for each token or chunk
+  - onDone: function() called when complete
+  - onError: function(err)
+  Replace this function with real integration to your AI provider.
+*/
+async function sendToAI(payload, onToken, onDone, onError){
+  const endpoint = state.settings.apiEndpoint;
+  if(!endpoint){
+    // Demo fallback: simulated streaming
+    const demo = [
+      "Sure — I can help with that.",
+      "Here is a short plan:",
+      "- Design the UI with accessibility in mind.",
+      "- Implement streaming responses for natural feel.",
+      "- Provide a pluggable backend endpoint.",
+      "If you want, I can generate a sample HTML file now."
+    ];
+    try{
+      for(const part of demo){
+        for(const ch of part + ' '){
+          await new Promise(r=>setTimeout(r, 12 + Math.random()*20));
+          onToken(ch);
+        }
+        await new Promise(r=>setTimeout(r, 180));
+      }
+      onDone();
+    }catch(e){ onError(e) }
+    return;
+  }
+
+  // Example streaming fetch using ReadableStream (server must support streaming)
+  try{
+    const resp = await fetch(endpoint, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        messages: payload.messages,
+        max_tokens: state.settings.maxTokens,
+        stream: state.settings.streaming
+      })
+    });
+    if(!resp.ok) throw new Error('Network error: ' + resp.status);
+    if(!state.settings.streaming){
+      const json = await resp.json();
+      onToken(json.text || JSON.stringify(json));
+      onDone();
+      return;
+    }
+    // streaming via ReadableStream
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let done=false;
+    while(!done){
+      const {value, done: d} = await reader.read();
+      done = d;
+      if(value){
+        const chunk = decoder.decode(value, {stream:true});
+        // server should send plain text chunks; adapt parsing if using SSE or JSON chunks
+        onToken(chunk);
+      }
+    }
+    onDone();
+  }catch(err){ onError(err) }
+}
+
+/* ---------- Composer and send flow ---------- */
+const input = $('#input');
+const sendBtn = $('#sendBtn');
+const attachBtn = $('#attachBtn');
+const fileInput = $('#fileInput');
+const attachmentsEl = $('#attachments');
+const newBtn = $('#newConvo');
+const exportBtn = $('#exportBtn');
+const importBtn = $('#importBtn');
+const settingsBtn = $('#settingsBtn');
+const modal = $('#modal');
+const closeModal = $('#closeModal');
+const apiEndpoint = $('#apiEndpoint');
+const streamToggle = $('#streamToggle');
+const maxTokens = $('#maxTokens');
+const themeSelect = $('#themeSelect');
+const voiceBtn = $('#voiceBtn');
+const clearBtn = $('#clearBtn');
+
+function sendMessage(){
+  const text = input.value.trim();
+  if(!text && attachmentsEl.children.length===0) return;
+  addMessage('user', text);
+  input.value='';
+  attachmentsEl.innerHTML='';
+  // create AI placeholder
+  const aiMsg = addMessage('assistant', '');
+  // streaming handler
+  let buffer = '';
+  const onToken = (tok)=>{
+    buffer += tok;
+    // update message in place
+    const msgEl = messagesEl.querySelector(`[data-id="${aiMsg.id}"] .md`);
+    if(msgEl) msgEl.innerHTML = renderMarkdown(buffer);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  };
+  const onDone = ()=>{
+    // finalize
+    aiMsg.text = buffer;
+    aiMsg.ts = Date.now();
+    saveState();
+    renderConvos();
+    renderMessages();
+  };
+  const onError = (err)=>{
+    aiMsg.text = `Error: ${err.message||String(err)}`;
+    saveState();
+    renderMessages();
+  };
+  // prepare payload
+  const payload = { messages: state.active.messages.map(m=>({role:m.role, text:m.text})), settings: state.settings };
+  sendToAI(payload, onToken, onDone, onError);
+}
+
+/* ---------- Attachments ---------- */
+attachBtn.onclick = ()=>fileInput.click();
+fileInput.onchange = (e)=>{
+  const files = Array.from(e.target.files);
+  files.forEach(file=>{
+    const el = document.createElement('div'); el.className='attach';
+    if(file.type.startsWith('image/')){
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(file);
+      img.onload = ()=>URL.revokeObjectURL(img.src);
+      el.appendChild(img);
+    }else{
+      el.textContent = file.name;
+    }
+    attachmentsEl.appendChild(el);
+  });
+};
+
+/* ---------- Voice input ---------- */
+let recognition, listening=false;
+if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.interimResults = true;
+  recognition.onresult = (e)=>{
+    const last = e.results[e.results.length-1];
+    input.value = Array.from(e.results).map(r=>r[0].transcript).join(' ');
+  };
+  recognition.onend = ()=>{ listening=false; voiceBtn.textContent='🎤'; };
+}
+voiceBtn.onclick = ()=>{
+  if(!recognition) return alert('Voice input not supported in this browser.');
+  if(!listening){ recognition.start(); listening=true; voiceBtn.textContent='🎙️'; }
+  else { recognition.stop(); listening=false; voiceBtn.textContent='🎤'; }
+};
+
+/* ---------- Keyboard shortcuts ---------- */
+document.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey||e.metaKey) && e.key==='Enter'){ e.preventDefault(); sendMessage(); }
+  if(e.key==='Escape'){ input.value=''; }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); input.focus(); }
+});
+
+/* ---------- UI wiring ---------- */
+sendBtn.onclick = sendMessage;
+newBtn.onclick = newConvo;
+clearBtn.onclick = ()=>{ input.value=''; attachmentsEl.innerHTML=''; };
+exportBtn.onclick = ()=>{
+  const data = JSON.stringify(state.convos, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='conversations.json'; a.click();
+  URL.revokeObjectURL(url);
+};
+importBtn.onclick = ()=>{
+  const f = document.createElement('input'); f.type='file'; f.accept='application/json';
+  f.onchange = async (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const txt = await file.text();
+    try{
+      const imported = JSON.parse(txt);
+      if(Array.isArray(imported)){
+        state.convos = imported.concat(state.convos);
+        saveState(); renderConvos();
+        alert('Imported conversations');
+      }else alert('Invalid file');
+    }catch(err){ alert('Import failed: ' + err.message) }
+  };
+  f.click();
+};
+
+settingsBtn.onclick = ()=>{ modal.classList.add('open'); apiEndpoint.value = state.settings.apiEndpoint; streamToggle.checked = state.settings.streaming; maxTokens.value = state.settings.maxTokens; };
+closeModal.onclick = ()=>{ modal.classList.remove('open'); state.settings.apiEndpoint = apiEndpoint.value.trim(); state.settings.streaming = streamToggle.checked; state.settings.maxTokens = parseInt(maxTokens.value||'512',10); saveState(); };
+
+themeSelect.onchange = (e)=>{ document.getElementById('app').setAttribute('data-theme', e.target.value); };
+
+/* ---------- Init ---------- */
+(function init(){
+  // ensure at least one convo
+  if(state.convos.length===0) newConvo();
+  renderConvos();
+  openConvo(state.convos[0].id);
+  // apply theme
+  document.getElementById('app').setAttribute('data-theme', themeSelect.value);
+  // drag and drop attachments
+  const appEl = document.getElementById('app');
+  appEl.addEventListener('dragover', e=>{ e.preventDefault(); appEl.style.opacity=0.95; });
+  appEl.addEventListener('dragleave', e=>{ appEl.style.opacity=1; });
+  appEl.addEventListener('drop', e=>{
+    e.preventDefault(); appEl.style.opacity=1;
+    const files = Array.from(e.dataTransfer.files || []);
+    files.forEach(file=>{
+      const el = document.createElement('div'); el.className='attach';
+      if(file.type.startsWith('image/')){
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        img.onload = ()=>URL.revokeObjectURL(img.src);
+        el.appendChild(img);
+      }else el.textContent = file.name;
+      attachmentsEl.appendChild(el);
+    });
+  });
+})();
+</script>
+</body>
+</html>
