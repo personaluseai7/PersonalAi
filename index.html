@@ -3,203 +3,255 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gemini Clone | Zero-Build</title>
+    <title>Gemini Clone | Vanilla UI</title>
     <style>
+        /* --- Design Tokens --- */
         :root {
-            --bg-main: #131314;
-            --bg-sidebar: #1e1f20;
-            --text-main: #e3e3e3;
-            --accent: #4b90ff;
-            --user-msg: #2b2c2f;
-            --font-family: 'Segoe UI', system-ui, sans-serif;
+            --bg-base: #131314;
+            --bg-surface: #1e1f20;
+            --bg-surface-hover: #333537;
+            --text-primary: #e3e3e3;
+            --text-secondary: #c4c7c5;
+            --border-color: #333;
+            --accent: #a8c7fa;
+            --font-main: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --radius-lg: 24px;
         }
 
+        /* --- Reset & Base --- */
         * { box-sizing: border-box; margin: 0; padding: 0; }
-
         body {
-            background-color: var(--bg-main);
-            color: var(--text-main);
-            font-family: var(--font-family);
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: var(--font-main);
             display: flex;
             height: 100vh;
+            overflow: hidden;
         }
 
-        /* --- Sidebar --- */
-        aside {
-            width: 260px;
-            background: var(--bg-sidebar);
+        /* --- Layout --- */
+        .sidebar {
+            width: 280px;
+            background-color: var(--bg-surface);
+            padding: 1rem;
             display: flex;
             flex-direction: column;
-            padding: 1rem;
-            border-right: 1px solid #333;
+            border-right: 1px solid var(--border-color);
         }
 
-        .new-chat-btn {
-            background: #28292a;
-            border: 1px solid #444;
-            color: white;
-            padding: 12px;
-            border-radius: 20px;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .new-chat-btn:hover { background: #333; }
-
-        /* --- Main Chat Area --- */
-        main {
+        .main-chat {
             flex: 1;
             display: flex;
             flex-direction: column;
             position: relative;
         }
 
-        #chat-container {
+        /* --- Chat Feed --- */
+        .chat-feed {
             flex: 1;
             overflow-y: auto;
-            padding: 2rem 15% 100px 15%;
+            padding: 2rem 15% 120px 15%; /* Bottom padding for input */
             display: flex;
             flex-direction: column;
             gap: 2rem;
         }
 
-        .message {
+        .message-row {
             display: flex;
             gap: 1.5rem;
-            animation: fadeIn 0.4s ease;
-            line-height: 1.6;
+            animation: slideUp 0.3s ease-out;
         }
 
-        .message.user {
-            background: var(--user-msg);
-            padding: 1.5rem;
-            border-radius: 12px;
-            align-self: flex-end;
-            max-width: 80%;
+        .message-row.user {
+            flex-direction: row-reverse;
         }
 
         .avatar {
-            width: 32px;
-            height: 32px;
+            width: 36px;
+            height: 36px;
             border-radius: 50%;
-            background: var(--accent);
             flex-shrink: 0;
-        }
-
-        /* --- Input Bar --- */
-        .input-area {
-            position: absolute;
-            bottom: 30px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 60%;
-            background: #1e1f20;
-            border-radius: 28px;
-            padding: 8px 20px;
             display: flex;
             align-items: center;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .ai .avatar { background: linear-gradient(135deg, #a8c7fa, #6b9cf6); color: #000; }
+        .user .avatar { background: var(--bg-surface-hover); color: var(--text-primary); }
+
+        .message-content {
+            background: transparent;
+            line-height: 1.6;
+            max-width: 80%;
+            color: var(--text-primary);
         }
 
-        input {
+        .user .message-content {
+            background: var(--bg-surface);
+            padding: 1rem 1.5rem;
+            border-radius: var(--radius-lg);
+        }
+
+        /* --- Typography & Markdown Mock --- */
+        pre {
+            background: #000;
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin-top: 0.5rem;
+            border: 1px solid var(--border-color);
+        }
+        code { font-family: 'Courier New', Courier, monospace; color: #a8c7fa; }
+
+        /* --- Input Area --- */
+        .input-container {
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70%;
+            background: var(--bg-surface);
+            border-radius: var(--radius-lg);
+            padding: 0.5rem 1rem;
+            display: flex;
+            align-items: flex-end;
+            border: 1px solid var(--border-color);
+            transition: border-color 0.2s;
+        }
+
+        .input-container:focus-within { border-color: var(--accent); }
+
+        textarea {
             flex: 1;
             background: transparent;
             border: none;
-            color: white;
-            padding: 12px;
+            color: var(--text-primary);
+            padding: 1rem;
+            font-family: inherit;
             font-size: 1rem;
+            resize: none;
             outline: none;
+            max-height: 200px;
+            min-height: 56px;
         }
 
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } }
+        .send-btn {
+            background: transparent;
+            border: none;
+            color: var(--accent);
+            padding: 1rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+        .send-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } }
     </style>
 </head>
 <body>
 
-    <aside>
-        <button class="new-chat-btn" onclick="resetChat()">+ New Chat</button>
-        <div style="margin-top: 20px; font-size: 0.8rem; color: #888;">Recent</div>
-        <div id="history-list"></div>
+    <aside class="sidebar">
+        <h2 style="font-size: 1rem; font-weight: 500; margin-bottom: 1rem;">Chat History</h2>
+        <div style="font-size: 0.85rem; color: var(--text-secondary);">Current Session Only</div>
     </aside>
 
-    <main>
-        <div id="chat-container">
-            <div class="message ai">
-                <div class="avatar"></div>
-                <div class="content">Hello! I'm your zero-build AI interface. How can I help?</div>
+    <main class="main-chat">
+        <div class="chat-feed" id="chat-feed">
+            <div class="message-row ai">
+                <div class="avatar">AI</div>
+                <div class="message-content">Hello! I am ready. Try typing a message or pasting some code!</div>
             </div>
         </div>
 
-        <div class="input-area">
-            <input type="text" id="user-input" placeholder="Enter a prompt here..." onkeypress="handleKey(event)">
-            <button onclick="sendMessage()" style="background:none; border:none; cursor:pointer; color:var(--accent); font-weight:bold;">Send</button>
+        <div class="input-container">
+            <textarea id="prompt-input" rows="1" placeholder="Enter a prompt here..."></textarea>
+            <button class="send-btn" id="send-btn" disabled>Send</button>
         </div>
     </main>
 
     <script>
-        const chatContainer = document.getElementById('chat-container');
-        const userInput = document.getElementById('user-input');
+        const inputElement = document.getElementById('prompt-input');
+        const sendBtn = document.getElementById('send-btn');
+        const chatFeed = document.getElementById('chat-feed');
 
-        // Initial State
-        let conversation = JSON.parse(localStorage.getItem('chat_history')) || [];
+        // --- UX Feature: Auto-expanding Textarea ---
+        inputElement.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            sendBtn.disabled = this.value.trim().length === 0;
+        });
 
-        function handleKey(e) {
-            if (e.key === 'Enter') sendMessage();
-        }
+        // --- UX Feature: Shift+Enter for newline, Enter to send ---
+        inputElement.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!sendBtn.disabled) handleSend();
+            }
+        });
 
-        async function sendMessage() {
-            const text = userInput.value.trim();
+        sendBtn.addEventListener('click', handleSend);
+
+        async function handleSend() {
+            const text = inputElement.value.trim();
             if (!text) return;
 
-            // 1. Render User Message
-            appendMessage('user', text);
-            userInput.value = '';
+            // 1. Reset Input
+            inputElement.value = '';
+            inputElement.style.height = 'auto';
+            sendBtn.disabled = true;
 
-            // 2. Show "Thinking" state
-            const aiMsgDiv = appendMessage('ai', '...');
+            // 2. Render User Message
+            renderMessage('user', text);
+
+            // 3. Render AI "Thinking" State
+            const aiNode = renderMessage('ai', '...');
+
+            // 4. Simulate Network/LLM Call
+            const response = await mockApiCall(text);
             
-            try {
-                // MOCK API CALL - Replace with your actual LLM endpoint
-                const response = await simulateAIResponse(text);
-                aiMsgDiv.querySelector('.content').innerText = response;
-                
-                // 3. Save to LocalStorage
-                saveChat(text, response);
-            } catch (err) {
-                aiMsgDiv.querySelector('.content').innerText = "Error connecting to AI.";
-            }
+            // 5. Update AI Message with parsed Markdown
+            aiNode.querySelector('.message-content').innerHTML = parseSimpleMarkdown(response);
         }
 
-        function appendMessage(role, text) {
-            const msg = document.createElement('div');
-            msg.className = `message ${role}`;
-            msg.innerHTML = `
-                ${role === 'ai' ? '<div class="avatar"></div>' : ''}
-                <div class="content">${text}</div>
+        function renderMessage(role, text) {
+            const row = document.createElement('div');
+            row.className = `message-row ${role}`;
+            
+            const avatarTxt = role === 'ai' ? 'AI' : 'U';
+            
+            row.innerHTML = `
+                <div class="avatar">${avatarTxt}</div>
+                <div class="message-content">${escapeHTML(text)}</div>
             `;
-            chatContainer.appendChild(msg);
-            chatContainer.scrollTop = chatContainer.scrollHeight;
-            return msg;
+            
+            chatFeed.appendChild(row);
+            chatFeed.scrollTo({ top: chatFeed.scrollHeight, behavior: 'smooth' });
+            return row;
         }
 
-        function saveChat(user, ai) {
-            conversation.push({ user, ai });
-            localStorage.setItem('chat_history', JSON.stringify(conversation));
+        // --- Utility: Basic Security & Markdown ---
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
         }
 
-        function resetChat() {
-            chatContainer.innerHTML = '';
-            conversation = [];
-            localStorage.removeItem('chat_history');
-            appendMessage('ai', "Chat reset. How can I help now?");
+        function parseSimpleMarkdown(text) {
+            // Simple regex to parse ```code``` blocks
+            let parsed = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+            // Parse **bold** text
+            parsed = parsed.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            return parsed;
         }
 
-        // Simulating an API for functionality
-        function simulateAIResponse(input) {
+        // --- Mock Backend ---
+        function mockApiCall(prompt) {
             return new Promise(resolve => {
                 setTimeout(() => {
-                    resolve(`This is a functional mock response to: "${input}". Connect this to a real API in the script tag!`);
-                }, 800);
+                    resolve(`Here is a response to: **${prompt}**.\n\nAnd here is a simulated code block:\n\`\`\`javascript\nconsole.log("Zero-build architecture is awesome!");\n\`\`\``);
+                }, 1200);
             });
         }
     </script>
